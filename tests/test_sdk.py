@@ -31,7 +31,8 @@ def test_state_unpack_tolerates_canfd_padding():
 
 
 def test_discover(bus):
-    assert [(d.node, d.serial, d.firmware) for d in bus.discover()] == [(1, "SN-0001", "1.0.0"), (2, "SN-0002", "1.0.0")]
+    found = [(d.node, d.serial, d.firmware) for d in bus.discover()]
+    assert found == [(1, "SN-0001", "1.0.0"), (2, "SN-0002", "1.0.0")]
 
 
 def test_param_roundtrip(bus):

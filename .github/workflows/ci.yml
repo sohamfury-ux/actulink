@@ -16,8 +16,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install "./python[tools,dev]" ruff
-      - run: ruff check --line-length 120 python services tools tests
+      - run: pip install "./python[tools,dev]" ruff==0.17.6
+      - run: ruff check python services tools tests
       - run: pytest -q
 
   cpp:

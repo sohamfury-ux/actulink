@@ -103,9 +103,9 @@ def main(argv=None) -> int:
         for dev in devices:
             samples, t0 = [], time.monotonic()
 
-            def record(node, s, _dev=dev):
+            def record(node, s, _dev=dev, _samples=samples, _t0=t0):
                 if node == _dev.node:
-                    samples.append({"t": round(time.monotonic() - t0, 4), "position": s.position,
+                    _samples.append({"t": round(time.monotonic() - _t0, 4), "position": s.position,
                                     "velocity": s.velocity, "torque": s.torque, "temperature": s.temperature})
 
             unsubscribe = bus.subscribe(record)

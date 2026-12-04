@@ -16,7 +16,7 @@ class Transport(ABC):
     @abstractmethod
     def recv(self, timeout: float) -> Optional[Frame]: ...
 
-    def close(self) -> None:
+    def close(self) -> None:  # noqa: B027 - optional hook, most transports need no cleanup
         pass
 
 
@@ -63,7 +63,10 @@ class CanTransport(Transport):
 
 
 def open_transport(spec: str = "sim") -> Transport:
-    """'sim' / 'sim:N' -> N simulated actuators; 'can0' -> SocketCAN; 'pcan:PCAN_USBBUS1' -> other python-can backends."""
+    """Open a transport from a spec string.
+
+    'sim' / 'sim:N' -> N simulated actuators; 'can0' -> SocketCAN; 'pcan:PCAN_USBBUS1' -> other python-can backends.
+    """
     if spec.startswith("sim"):
         from .sim import SimActuator
 

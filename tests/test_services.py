@@ -62,7 +62,8 @@ def test_console_api():
     assert client.get("/api/actuators/9/state").status_code == 504
     step = client.post("/api/actuators/2/step", json={"amplitude": 0.5, "duration": 0.6}).json()
     assert step["metrics"]["steady_state_error"] < 0.05
-    assert client.post("/api/actuators/3/firmware", content=bytes([1, 2, 3]) + b"x" * 200).json() == {"firmware": "1.2.3"}
+    image = bytes([1, 2, 3]) + b"x" * 200
+    assert client.post("/api/actuators/3/firmware", content=image).json() == {"firmware": "1.2.3"}
     assert {d["node"] for d in client.get("/api/diagnostics").json()["devices"]} == {1, 2, 3}
     with client.websocket_connect("/ws/1") as ws:
         assert "position" in ws.receive_json()
