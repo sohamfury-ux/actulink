@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package actulink.testdata;
+
+service TestData {
+  rpc SubmitResult(Result) returns (SubmitReply);
+  rpc GetUnit(UnitQuery) returns (Unit);
+}
+
+message Result {
+  string serial = 1;
+  string kind = 2;  // "dyno" or "eol"
+  bool passed = 3;
+  string station = 4;
+  string model = 5;
+  string firmware = 6;
+  map<string, double> metrics = 7;
+}
+
+message SubmitReply { int64 id = 1; }
+
+message UnitQuery { string serial = 1; }
+
+message ResultRecord {
+  int64 id = 1;
+  string kind = 2;
+  bool passed = 3;
+  string station = 4;
+  map<string, double> metrics = 5;
+  double created = 6;
+}
+
+message Unit {
+  string serial = 1;
+  string model = 2;
+  string firmware = 3;
+  repeated ResultRecord results = 4;
+}

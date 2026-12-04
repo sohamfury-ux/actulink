@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>actulink</name>
+  <version>0.1.0</version>
+  <description>C++ host SDK for Actulink actuators (CAN-FD), plain CMake package usable from colcon.</description>
+  <maintainer email="dev@example.com">Actulink developers</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>cmake</buildtool_depend>
+  <export>
+    <build_type>cmake</build_type>
+  </export>
+</package>

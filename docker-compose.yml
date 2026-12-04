@@ -1,0 +1,19 @@
+services:
+  testdata-rest:
+    build: .
+    ports: ["8000:8000"]
+    volumes: [data:/data]
+  testdata-grpc:
+    build: .
+    command: ["python", "-m", "services.testdata.grpc_server"]
+    ports: ["50051:50051"]
+    volumes: [data:/data]
+  console:
+    build: .
+    command: ["uvicorn", "tools.console.app:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      ACTULINK_IFACE: sim  # use can0 together with `network_mode: host` on a Linux bench PC
+    ports: ["8080:8080"]
+
+volumes:
+  data:

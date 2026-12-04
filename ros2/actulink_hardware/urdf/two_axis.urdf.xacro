@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="two_axis_demo">
+  <xacro:arg name="interface" default="sim"/>
+
+  <xacro:macro name="axis" params="name parent z">
+    <link name="${name}_link">
+      <visual><geometry><cylinder radius="0.04" length="0.08"/></geometry></visual>
+    </link>
+    <joint name="${name}" type="revolute">
+      <parent link="${parent}"/>
+      <child link="${name}_link"/>
+      <origin xyz="0 0 ${z}"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="-3.14" upper="3.14" effort="30" velocity="20"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="actuator_joint" params="name node">
+    <joint name="${name}">
+      <param name="node_id">${node}</param>
+      <command_interface name="position"/>
+      <command_interface name="velocity"/>
+      <command_interface name="effort"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+  </xacro:macro>
+
+  <link name="base_link"/>
+  <xacro:axis name="joint1" parent="base_link" z="0.05"/>
+  <xacro:axis name="joint2" parent="joint1_link" z="0.10"/>
+
+  <ros2_control name="ActulinkSystem" type="system">
+    <hardware>
+      <plugin>actulink_hardware/ActulinkSystem</plugin>
+      <param name="interface">$(arg interface)</param>
+    </hardware>
+    <xacro:actuator_joint name="joint1" node="1"/>
+    <xacro:actuator_joint name="joint2" node="2"/>
+  </ros2_control>
+</robot>

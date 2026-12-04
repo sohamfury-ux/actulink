@@ -1,0 +1,7 @@
+<library path="actulink_hardware">
+  <class name="actulink_hardware/ActulinkSystem"
+         type="actulink_hardware::ActulinkSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>ros2_control hardware interface for Actulink actuators (CAN-FD or simulated).</description>
+  </class>
+</library>

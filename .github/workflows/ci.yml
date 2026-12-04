@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.8", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install "./python[tools,dev]" ruff
+      - run: ruff check --line-length 120 python services tools tests
+      - run: pytest -q
+
+  cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build -j
+      - run: ctest --test-dir build --output-on-failure
+
+  ros2:
+    runs-on: ubuntu-22.04
+    container: ros:humble
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build C++ SDK + ros2_control hardware interface with colcon
+        run: |
+          mkdir -p /ws/src && cp -r cpp /ws/src/actulink && cp -r ros2/actulink_hardware /ws/src/
+          cd /ws && apt-get update && rosdep update && rosdep install --from-paths src --ignore-src -y
+          source /opt/ros/humble/setup.bash
+          colcon build --event-handlers console_direct+
+          colcon test --packages-select actulink && colcon test-result --verbose
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t actulink .

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Actuator Console</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0; background: #f4f6f8; color: #1d2733; }
+  header { background: #14324f; color: #fff; padding: 10px 20px; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px; }
+  section { background: #fff; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 2px #0002; margin-bottom: 16px; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 4px; text-align: left; border-bottom: 1px solid #eee; }
+  #devs tr { cursor: pointer; } #devs tr.sel { background: #e3eefb; }
+  input, select, button { font: inherit; padding: 4px 6px; margin: 2px 0; }
+  button { background: #14324f; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .bad { color: #b00020; } .ok { color: #137333; }
+  #log { font: 12px monospace; white-space: pre-wrap; max-height: 140px; overflow: auto; color: #555; }
+</style>
+</head>
+<body>
+<header><b>Actuator Console</b> · setup · live plot · gain tuning · firmware · diagnostics</header>
+<main>
+<div>
+  <section><h2>Devices <button onclick="discover()">Discover</button></h2><table id="devs"></table></section>
+  <section><h2>Control</h2>
+    <div class="row">
+      <button onclick="post('enable', {on: true})">Enable</button>
+      <button onclick="post('enable', {on: false})">Disable</button>
+      <button onclick="post('clear_faults')">Clear faults</button>
+    </div>
+    <div class="row">
+      <select id="mode"><option>POSITION</option><option>VELOCITY</option><option>TORQUE</option><option>IDLE</option></select>
+      <input id="sp" type="number" step="0.1" value="1" style="width:80px">
+      <button onclick="post('command', {mode: $('mode').value, setpoint: +$('sp').value})">Send</button>
+    </div>
+  </section>
+  <section><h2>Gains &amp; limits</h2><table id="params"></table>
+    <div class="row"><button onclick="saveParams()">Apply</button><button onclick="stepTest()">Step test</button></div>
+    <div id="metrics"></div>
+  </section>
+  <section><h2>Firmware update</h2><input type="file" id="fw"><button onclick="flash()">Flash</button></section>
+  <section><h2>Diagnostics <button onclick="diag()">Refresh</button></h2><div id="diag"></div></section>
+</div>
+<div>
+  <section><h2>Live telemetry: node <span id="nodeLbl">-</span></h2><canvas id="live" height="110"></canvas></section>
+  <section><h2>Step response</h2><canvas id="step" height="90"></canvas></section>
+  <section><h2>Log</h2><div id="log"></div></section>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let node = null, ws = null;
+const log = m => { $('log').textContent = `${new Date().toLocaleTimeString()}  ${m}\n` + $('log').textContent; };
+const json = (body, method = 'POST') => ({method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+
+async function api(path, opts = {}) {
+  const r = await fetch('/api' + path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : r.statusText);
+  return body;
+}
+async function post(action, body = {}) {
+  try { await api(`/actuators/${node}/${action}`, json(body)); log(`${action}: ok`); }
+  catch (e) { log(`${action}: ${e.message}`); }
+}
+function chart(id, labels) {
+  const colors = ['#1f77b4', '#ff7f0e', '#2ca02c'];
+  return new Chart($(id), {type: 'line',
+    data: {labels: [], datasets: labels.map((label, i) => ({label, data: [], borderWidth: 1.5, pointRadius: 0, borderColor: colors[i]}))},
+    options: {animation: false, scales: {x: {display: false}}}});
+}
+const live = chart('live', ['position [rad]', 'velocity [rad/s]', 'torque [Nm]']);
+const stepChart = chart('step', ['position', 'target']);
+
+async function discover() {
+  try {
+    const devs = await api('/actuators');
+    $('devs').innerHTML = '<tr><th>Node</th><th>Serial</th><th>FW</th></tr>' + devs.map(d =>
+      `<tr id="n${d.node}" onclick="pick(${d.node})"><td>${d.node}</td><td>${d.serial}</td><td>${d.firmware}</td></tr>`).join('');
+    log(`found ${devs.length} actuator(s)`);
+    if (devs.length) pick(node ?? devs[0].node);
+  } catch (e) { log(e.message); }
+}
+function pick(n) {
+  node = n;
+  document.querySelectorAll('#devs tr').forEach(r => r.classList.toggle('sel', r.id === 'n' + n));
+  $('nodeLbl').textContent = n;
+  loadParams();
+  if (ws) ws.close();
+  live.data.labels = []; live.data.datasets.forEach(d => d.data = []);
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/${n}`);
+  ws.onmessage = e => {
+    const s = JSON.parse(e.data), L = live.data;
+    L.labels.push('');
+    [s.position, s.velocity, s.torque].forEach((v, i) => L.datasets[i].data.push(v));
+    if (L.labels.length > 500) { L.labels.shift(); L.datasets.forEach(d => d.data.shift()); }
+    live.update();
+  };
+}
+async function loadParams() {
+  const p = await api(`/actuators/${node}/params`);
+  $('params').innerHTML = Object.entries(p).map(([k, v]) =>
+    `<tr><td>${k}</td><td><input data-p="${k}" type="number" step="any" value="${+v.toFixed(4)}" style="width:90px"></td></tr>`).join('');
+}
+async function saveParams() {
+  const body = {};
+  document.querySelectorAll('[data-p]').forEach(i => body[i.dataset.p] = +i.value);
+  try { await api(`/actuators/${node}/params`, json(body, 'PUT')); log('gains applied'); } catch (e) { log(e.message); }
+}
+async function stepTest() {
+  try {
+    const r = await api(`/actuators/${node}/step`, json({amplitude: 0.5, duration: 1.0}));
+    stepChart.data.labels = r.trace.map(p => p[0].toFixed(2));
+    stepChart.data.datasets[0].data = r.trace.map(p => p[1]);
+    stepChart.data.datasets[1].data = r.trace.map(() => r.target);
+    stepChart.update();
+    $('metrics').innerHTML = Object.entries(r.metrics).map(([k, v]) => `${k}: <b>${v.toFixed(3)}</b>`).join('<br>');
+  } catch (e) { log(e.message); }
+}
+async function flash() {
+  const f = $('fw').files[0];
+  if (!f) return;
+  log(`flashing ${f.name}...`);
+  try { const r = await api(`/actuators/${node}/firmware`, {method: 'POST', body: f}); log(`firmware now ${r.firmware}`); discover(); }
+  catch (e) { log(e.message); }
+}
+async function diag() {
+  try {
+    const d = await api('/diagnostics');
+    $('diag').innerHTML = `bus: tx ${d.bus.tx}, rx ${d.bus.rx}, timeouts ${d.bus.timeouts}, errors ${d.bus.errors}<br>` +
+      d.devices.map(x => `node ${x.node} (${x.mode}): ${x.temperature.toFixed(1)} &deg;C, ` +
+        `<span class="${x.faults.length ? 'bad' : 'ok'}">${x.faults.join(', ') || 'no faults'}</span>`).join('<br>');
+  } catch (e) { log(e.message); }
+}
+discover();
+</script>
+</body>
+</html>
