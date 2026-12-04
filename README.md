@@ -36,7 +36,7 @@ The whole stack can therefore be tested and demoed without hardware.
 | [services/testdata/](services/testdata/) | REST (FastAPI) and gRPC services, SQLite store of results per serial number, CSV export |
 | [tests/](tests/) | Unit tests (simulator) and HIL tests (`pytest -m hil` on a real bus) |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | CAN-FD / EtherCAT / Modbus protocol specification |
-| [.github/workflows/ci.yml](.github/workflows/ci.yml) | CI: Python lint+tests (3.8 & 3.12), C++ build+ctest, ROS 2 Humble colcon build, Docker build |
+| [.github/workflows/ci.yml](.github/workflows/ci.yml) | CI: Python lint+tests (3.10 & 3.12), C++ build+ctest, ROS 2 Humble colcon build, Docker build |
 
 ## Quick start (no hardware needed)
 
